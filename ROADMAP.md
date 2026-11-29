@@ -366,6 +366,45 @@ Nov 23 for the syncthing merge). Runs in between passed with the same image and 
 
 ---
 
+## WS28: Merge homebook into homelab
+
+homebook (Ansible OS config for cartman, brookfield and the laptop) and homelab (the services
+on cartman) cover the same machines, and their runbooks point at each other all the time. The
+Shotwell setup is in one and its runbook in the other. Make one repo for home infrastructure.
+my-servers (the cloud box) stays separate. `~/dev/CLAUDE.md` is the stopgap until this lands.
+
+- [ ] Decide the direction and the name: homebook into homelab (homelab has the ROADMAP and more
+      day-to-day use) or both into a new repo
+- [ ] Decide the layout, e.g. `ansible/` (playbook, roles, inventory, vault) next to
+      `compose.yml`, with one `docs/runbooks/`
+- [ ] Merge with history (`git subtree add` or `git filter-repo` into a subdirectory)
+- [ ] Fix everything that knows homebook's path: `ansible.cfg`, `.vault_pass`, `.envrc`/direnv,
+      `bin/drift-check` and its cron job and healthchecks.io check, GitHub CI, links between runbooks
+- [ ] Combine CLAUDE.md and README; move the Claude memory notes
+      (`~/.claude/projects/-home-vinod-dev-homebook/memory/`) to the merged repo's project
+- [ ] Archive the homebook GitHub repo with a README pointing to the new place
+- [ ] Update `~/dev/CLAUDE.md`
+
+---
+
+## WS29: Private Repo for Personal and Health Records
+
+Personal and health information has no home. Keep it away from the infrastructure repos:
+those hold code, logs and cron output, get worked on by Claude often, and some are on GitHub.
+
+- [ ] Decide what goes in: health (conditions, medications, visits, labs, vaccinations), family
+      documents (IDs, passports and renewal dates, insurance, accounts list), household records
+- [ ] Decide whether home-inventory folds in as `household/` (the same "records about our life"
+      shape) or stays separate
+- [ ] Decide where it's hosted and how it's protected: local only plus encrypted backup, private
+      GitHub, and whether sensitive files are encrypted at rest (git-crypt, age, sops)
+- [ ] Make sure it's in the duplicacy backup (homebook `files/duplicacy-filters`)
+- [ ] Write the repo's CLAUDE.md: what Claude may read, never echoing identifiers (insurance or
+      ID numbers) into terminal output or outside services
+- [ ] Update `~/dev/CLAUDE.md`
+
+---
+
 ## Someday / Maybe
 
 - **Audiobookshelf:** audiobooks and podcasts, on the same `/data` layout (maybe with WS13)
