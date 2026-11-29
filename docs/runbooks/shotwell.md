@@ -144,9 +144,3 @@ Drag `~/upload` into the album on photos.google.com. When the upload finishes, r
 `~/upload` on both machines and `~/photo-batch.txt` on cartman.
 
 The separate "pick the best for Shutterfly" flow isn't written up yet.
-
-## Fallback
-
-If waypipe over WiFi is too slow for reviewing photos: install a minimal desktop on
-cartman, connect it to the TV's second HDMI input, and share the gaming PC's keyboard and
-mouse with a 2-port HDMI KVM switch. It is the same Shotwell and library, used locally.
