@@ -37,7 +37,7 @@ services:
 
   prowlarr:
     container_name: prowlarr
-    image: linuxserver/prowlarr:2.6.5
+    image: linuxserver/prowlarr:2.7.0
     restart: unless-stopped
     ports:
       - "9696:9696"
@@ -98,7 +98,7 @@ services:
 
   radarr:
     container_name: radarr
-    image: linuxserver/radarr:6.3.0
+    image: linuxserver/radarr:6.4.4
     restart: unless-stopped
     network_mode: host
     environment:
