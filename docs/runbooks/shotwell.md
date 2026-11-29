@@ -88,7 +88,7 @@ everyone else's go to a "Miscellaneous YYYY" album there.
 
 ```bash
 ~/Sync/Vinod/bin/video-mv -n   # dry run
-~/Sync/Vinod/bin/video-mv      # to /mnt/storage/archive/movies/new
+~/Sync/Vinod/bin/video-mv      # to /mnt/storage/data/media/homevideos/imported/new
 ```
 
 Then record the batch, so photos that sync in mid-session wait for next time:

@@ -266,7 +266,8 @@ has no Ruby).
 
 - [x] Remove the `~/movies` symlink (it points at the failing wdmybook3tb)
 - [x] Rewrite in bash or stdlib Python: same naming, all folders, dry-run mode; destination
-      `archive/movies/new` until WS18 decides. Now `video-mv` (stdlib Python, names by mtime)
+      `archive/movies/new` until WS18 decides. Now `video-mv` (stdlib Python, names by mtime).
+      Since WS18 it moves to `data/media/homevideos/imported/new` (2026-11-29)
 - [ ] Retire it when Immich (WS14) replaces the camera folders
 
 ---
