@@ -406,6 +406,22 @@ those hold code, logs and cron output, get worked on by Claude often, and some a
 
 ---
 
+## WS30: Keep do1 Supported
+
+Left over from the 2026-12-02 do1 upgrades (syncthing 2.1.7, MariaDB 11.8, Ansible 14; my-servers
+PR #17). Nothing is broken; these two have deadlines.
+
+- [ ] Move do1 from Ubuntu 22.04 to 24.04 before 22.04's standard support ends (April 2027).
+      Staging already builds a fresh droplet from the playbook, so a new 24.04 droplet plus moving
+      `/opt/appdata` and DNS may be cleaner than `do-release-upgrade`. Point staging's `IMAGE` at
+      24.04 first and fix whatever breaks
+- [ ] Stop relying on facts injected as top-level variables (`ansible_os_family` and friends)
+      before ansible-core 2.24 removes them. Deploys warn `INJECT_FACTS_AS_VARS`. Find the uses in
+      `local_roles/` and the Galaxy roles; set `inject_facts_as_vars = False` in `ansible.cfg` and
+      let a staging run show what breaks
+
+---
+
 ## Someday / Maybe
 
 - **Audiobookshelf:** audiobooks and podcasts, on the same `/data` layout (maybe with WS13)
