@@ -411,14 +411,16 @@ those hold code, logs and cron output, get worked on by Claude often, and some a
 Left over from the 2026-12-02 do1 upgrades (syncthing 2.1.7, MariaDB 11.8, Ansible 14; my-servers
 PR #17). Nothing is broken; these two have deadlines.
 
-- [ ] Move do1 from Ubuntu 22.04 to 24.04 before 22.04's standard support ends (April 2027).
-      Staging already builds a fresh droplet from the playbook, so a new 24.04 droplet plus moving
-      `/opt/appdata` and DNS may be cleaner than `do-release-upgrade`. Point staging's `IMAGE` at
-      24.04 first and fix whatever breaks
-- [ ] Stop relying on facts injected as top-level variables (`ansible_os_family` and friends)
-      before ansible-core 2.24 removes them. Deploys warn `INJECT_FACTS_AS_VARS`. Find the uses in
-      `local_roles/` and the Galaxy roles; set `inject_facts_as_vars = False` in `ansible.cfg` and
-      let a staging run show what breaks
+- [x] Stop relying on facts injected as top-level variables before ansible-core 2.24 removes them
+      (my-servers PR #18, 2026-12-03): `inject_facts_as_vars = false`; anxs.hostname, ANXS.apt and
+      weareinteractive.sudo replaced by local roles; `getent_passwd` read from `ansible_facts`
+- [x] Rehearse 24.04 (PR #18): manual CI runs take an `image` input; a fresh 24.04 droplet
+      converged to changed=0. Decided in place (`do-release-upgrade` behind a snapshot) over a
+      rebuild: same IP, so no DNS edits. Runbook: my-servers `docs/ubuntu-upgrade.rst`
+- [ ] Move do1 from Ubuntu 22.04 to 24.04 before 22.04's standard support ends (April 2027),
+      following the runbook. First: a snapshot (DO dashboard, or give the local `doctl` token
+      snapshot rights), then the 33 pending 22.04 updates and the pending kernel reboot
+- [ ] After: point staging's default image at 24.04; delete the snapshot after a week or two
 
 ---
 
