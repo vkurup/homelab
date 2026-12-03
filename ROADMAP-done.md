@@ -36,3 +36,14 @@ cartman and installed nothing). Mail: root's mail on cartman had been going to a
 `/var/mail/root` through postfix, including 35 smartd warnings. Now `msmtp-mta` forwards it
 through SES, so smartd and failed root cron jobs reach the inbox. The duplicacy
 prune/check/B2 jobs run under `cron-quiet`, so a successful run mails nothing.
+
+**WS30: Keep do1 Supported.** Done 2026-12-03 (my-servers PRs #18-21). Facts are read only
+from `ansible_facts` (`inject_facts_as_vars = false`), with local apt, hostname and sudo
+roles replacing stale Galaxy ones. do1 moved from 22.04 to 24.04.5 in place, behind a
+snapshot (since deleted). Staging defaults to 24.04. The upgrade surfaced fixes, now in the
+runbook (`my-servers/docs/ubuntu-upgrade.rst`) or Ansible:
+- swap the DigitalOcean mirror for archive.ubuntu.com first
+- re-enable DigitalOcean's agent apt sources afterwards
+- turn off IPv6 link-local on eth0, which stopped a 2-minute boot wait
+- goaccess's cron runs `--no-progress`, so no nightly email
+- `backup-appdata.sh` now reports rclone failures

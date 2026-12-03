@@ -1,7 +1,7 @@
 # Roadmap
 
 Home server stack on `cartman` (192.168.1.20). Finished workstreams move to
-[ROADMAP-done.md](ROADMAP-done.md) (WS1-4, 8, 10, 11, 25); numbers are never reused.
+[ROADMAP-done.md](ROADMAP-done.md) (WS1-4, 8, 10, 11, 25, 30); numbers are never reused.
 
 **Order (decided 2026-11-08, a few hours a week):** first protection: WS23, WS17, WS5.
 Then WS14. The rest after, one project at a time; the small ones (WS9, WS12, WS16) fit
@@ -403,29 +403,6 @@ those hold code, logs and cron output, get worked on by Claude often, and some a
 - [ ] Write the repo's CLAUDE.md: what Claude may read, never echoing identifiers (insurance or
       ID numbers) into terminal output or outside services
 - [ ] Update `~/dev/CLAUDE.md`
-
----
-
-## WS30: Keep do1 Supported
-
-Left over from the 2026-12-02 do1 upgrades (syncthing 2.1.7, MariaDB 11.8, Ansible 14; my-servers
-PR #17). Nothing is broken; these two have deadlines.
-
-- [x] Stop relying on facts injected as top-level variables before ansible-core 2.24 removes them
-      (my-servers PR #18, 2026-12-03): `inject_facts_as_vars = false`; anxs.hostname, ANXS.apt and
-      weareinteractive.sudo replaced by local roles; `getent_passwd` read from `ansible_facts`
-- [x] Rehearse 24.04 (PR #18): manual CI runs take an `image` input; a fresh 24.04 droplet
-      converged to changed=0. Decided in place (`do-release-upgrade` behind a snapshot) over a
-      rebuild: same IP, so no DNS edits. Runbook: my-servers `docs/ubuntu-upgrade.rst`
-- [x] Move do1 from Ubuntu 22.04 to 24.04.5 (2026-12-03), in place behind a snapshot. The DO mirror
-      had to be swapped for archive.ubuntu.com first; runbook corrected in my-servers PR #19
-- [x] Staging's default image is 24.04 (PR #19)
-- [x] Docker on its noble builds (`apt-get upgrade`, 2026-12-03)
-- [ ] Delete the pre-upgrade snapshot (`ubuntu-s-1vcpu-1gb-nyc1-01-1796261687626`); Vinod plans to
-      once the services check out
-- [x] `systemd-networkd-wait-online` timed out at every boot since 24.04 (eth0 never got an IPv6
-      link-local address). Fixed with a networkd drop-in, applied by hand; my-servers PR #20
-      puts it in Ansible
 
 ---
 
