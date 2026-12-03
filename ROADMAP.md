@@ -417,10 +417,13 @@ PR #17). Nothing is broken; these two have deadlines.
 - [x] Rehearse 24.04 (PR #18): manual CI runs take an `image` input; a fresh 24.04 droplet
       converged to changed=0. Decided in place (`do-release-upgrade` behind a snapshot) over a
       rebuild: same IP, so no DNS edits. Runbook: my-servers `docs/ubuntu-upgrade.rst`
-- [ ] Move do1 from Ubuntu 22.04 to 24.04 before 22.04's standard support ends (April 2027),
-      following the runbook. First: a snapshot (DO dashboard, or give the local `doctl` token
-      snapshot rights), then the 33 pending 22.04 updates and the pending kernel reboot
-- [ ] After: point staging's default image at 24.04; delete the snapshot after a week or two
+- [x] Move do1 from Ubuntu 22.04 to 24.04.5 (2026-12-03), in place behind a snapshot. The DO mirror
+      had to be swapped for archive.ubuntu.com first; runbook corrected in my-servers PR #19
+- [x] Staging's default image is 24.04 (PR #19)
+- [ ] Move Docker to its noble builds: `sudo apt-get upgrade` on do1 (restarts every container)
+- [ ] Delete the pre-upgrade snapshot (`ubuntu-s-1vcpu-1gb-nyc1-01-1796261687626`) around 2026-12-17
+- [ ] `systemd-networkd-wait-online` fails at boot on do1 since 24.04 (eth0 stays "configuring");
+      networking works, but systemd reports "degraded"
 
 ---
 
