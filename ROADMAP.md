@@ -420,10 +420,12 @@ PR #17). Nothing is broken; these two have deadlines.
 - [x] Move do1 from Ubuntu 22.04 to 24.04.5 (2026-12-03), in place behind a snapshot. The DO mirror
       had to be swapped for archive.ubuntu.com first; runbook corrected in my-servers PR #19
 - [x] Staging's default image is 24.04 (PR #19)
-- [ ] Move Docker to its noble builds: `sudo apt-get upgrade` on do1 (restarts every container)
-- [ ] Delete the pre-upgrade snapshot (`ubuntu-s-1vcpu-1gb-nyc1-01-1796261687626`) around 2026-12-17
-- [ ] `systemd-networkd-wait-online` fails at boot on do1 since 24.04 (eth0 stays "configuring");
-      networking works, but systemd reports "degraded"
+- [x] Docker on its noble builds (`apt-get upgrade`, 2026-12-03)
+- [ ] Delete the pre-upgrade snapshot (`ubuntu-s-1vcpu-1gb-nyc1-01-1796261687626`); Vinod plans to
+      once the services check out
+- [x] `systemd-networkd-wait-online` timed out at every boot since 24.04 (eth0 never got an IPv6
+      link-local address). Fixed with a networkd drop-in, applied by hand; my-servers PR #20
+      puts it in Ansible
 
 ---
 
