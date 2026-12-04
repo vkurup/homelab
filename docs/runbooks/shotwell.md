@@ -1,146 +1,104 @@
 # Shotwell runbook
 
-How the photo library is curated on cartman until Immich replaces it (ROADMAP WS14).
+The photo library on cartman, curated in Shotwell until Immich replaces it (ROADMAP WS14).
+Shotwell runs on cartman and its window shows on brookfield over waypipe.
 
-## Overview
+## Where things live (cartman)
 
-- **What:** Shotwell, the GTK photo manager, running on cartman next to the library. Its
-  window is shown on brookfield over **waypipe**. Nothing in `compose.yml`, and cartman has
-  no desktop installed.
-- **Why this way:** cartman was rebuilt on 2026-11-01 as a headless TerraMaster F4-424 Pro.
-  Before that, Shotwell ran on cartman's own desktop with a monitor attached. Running
-  Shotwell remotely keeps the library, its database and the photo files on one machine,
-  and needs no screen on the server.
-- **Workflow it supports:** new photos arrive in `~/Sync` (syncthing from the phones),
-  are reviewed and moved into `~/Pictures`, imported into Shotwell, and grouped into
-  monthly albums that go to Shutterfly.
-- **Interim.** WS14 replaces all of this with Immich.
+| What             | Path                                                   |
+|------------------|--------------------------------------------------------|
+| Photo files      | `/home/vinod/Pictures` (ZFS dataset `vkstoragepool/Pictures`) |
+| Library database | `~/.local/share/shotwell/data/photo.db`                |
+| From phones      | `~/Sync/Cameras/<Person>/Camera`                       |
+| From elsewhere   | `~/Sync/Vinod/Photos-inbox` (email, messages, downloads) |
 
-## Where things live
+`photo.db` stores each photo's absolute path, so never move or remount `~/Pictures`
+without rewriting those paths.
 
-| What                  | Path on cartman                                                   |
-|-----------------------|-------------------------------------------------------------------|
-| Photo files           | `/home/vinod/Pictures`: ZFS dataset `vkstoragepool/Pictures`      |
-| Library database      | `~/.local/share/shotwell/data/photo.db` (on the NVMe, in `/home`) |
-| Incoming, from phones | `~/Sync`                                                          |
-
-**Shotwell stores each photo's absolute path in `photo.db`.** The library only opens
-intact because the migration mounted the photo dataset at the *same* path,
-`/home/vinod/Pictures`. Never move the library or remount it elsewhere without rewriting
-those paths. Spot-check:
-
-```bash
-sqlite3 ~/.local/share/shotwell/data/photo.db 'select filename from PhotoTable limit 3'
-```
-
-**Backup: neither the photos nor the library is backed up.** homebook's
-`files/duplicacy-filters` excludes `-home/*/Pictures/*` and `-home/*/.local/*`, so
-duplicacy skips both the photo files and `photo.db` (albums, tags, edits). The ZFS mirror
-protects against a dead disk, not against deletion or a lost machine. Until WS14's backup
-step, Google Photos is the only off-site copy of the photos, and **nothing** holds a copy
-of the Shotwell library.
+Both the photos and `photo.db` are backed up by duplicacy to B2 (homebook
+`docs/runbooks/duplicacy-backup.md`) and snapshotted by ZFS.
 
 ## Setup
 
-homebook's `desktop` role does the cartman side. By hand:
-
 ```bash
-# cartman: no recommends, which would pull in gdm3, whose login screen suspends the server
+# cartman (homebook's desktop role does this). No recommends: gdm3 would suspend the server
 sudo apt install --no-install-recommends shotwell waypipe sqlite3
 
 # brookfield
 sudo apt install waypipe
 ```
 
-`waypipe` has to be installed at both ends: it runs as the Wayland compositor's proxy on
-brookfield and as a fake compositor on cartman. brookfield runs a Wayland session, which
-it requires.
+## Open Shotwell
 
-## Use
-
-From brookfield:
+From brookfield (the IP avoids the Tailscale SSH browser check):
 
 ```bash
-waypipe ssh cartman shotwell
+waypipe ssh 192.168.1.20 shotwell
 ```
 
-The window opens on brookfield's screen. Shotwell runs on cartman, so imports, thumbnail
-generation and exports all happen next to the files, not over the network.
-
-If browsing full-size photos is slow (brookfield is on WiFi), try stronger compression:
-`waypipe --compress zstd ssh cartman shotwell`. Check `waypipe --help` for the exact
-option names in the installed version.
-
-Getting files back to brookfield, for example to upload an album to Shutterfly from the
-browser: export the album to a folder under `~/Sync` (it syncs), or
-`scp -r cartman:<export dir> .`.
+File dialogs browse cartman. To get files to brookfield, `scp -r 192.168.1.20:<dir> ~/`.
 
 ## Processing new photos
 
-The regular sweep of the camera folders into the library. The phones' Syncthing folders
-are **send-only**, so deleting files on cartman never deletes them on the phones (only on
-other receivers), which is what we want. Vinod's photos are already in Google Photos;
-everyone else's go to a "Miscellaneous YYYY" album there.
+The phones' camera folders are send-only, so deleting on cartman never deletes on the
+phones. Vinod's phone already backs up to Google Photos; everyone else's photos go to a
+"Miscellaneous YYYY" album there.
 
-`ssh cartman` triggers a Tailscale SSH browser check; from home, `192.168.1.20` skips it.
+1. **Videos out and batch (cartman).** The batch list keeps photos that sync in
+   mid-session for next time.
 
-### 1. Move videos out (cartman)
+   ```bash
+   ~/Sync/Vinod/bin/video-mv -n   # dry run, then without -n
+   find ~/Sync/Cameras/*/Camera -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' \
+     -o -iname '*.png' -o -iname '*.heic' -o -iname '*.webp' -o -iname '*.dng' \) > ~/photo-batch.txt
+   ```
 
-```bash
-~/Sync/Vinod/bin/video-mv -n   # dry run
-~/Sync/Vinod/bin/video-mv      # to /mnt/storage/data/media/homevideos/imported/new
-```
+2. **Import (Shotwell).** **File → Import From Folder…** → `~/Sync/Cameras/<Person>/Camera` →
+   **Copy Photos**, one camera at a time. The import is recursive, so remove junk subfolders
+   first (e.g. `Camera/thumbnails/`).
+3. **Cull.** Delete bad photos, then **Edit → Empty Trash** and choose to delete the files.
+4. **Delete the batch from Sync (cartman).**
 
-Then record the batch, so photos that sync in mid-session wait for next time:
+   ```bash
+   xargs -d '\n' rm -v < ~/photo-batch.txt
+   ```
 
-```bash
-find ~/Sync/Cameras/*/Camera -maxdepth 1 -type f -name '*.jpg' > ~/photo-batch.txt
-```
+5. **Upload everyone but Vinod to Google.** Gather the kept photos in `~/upload` on cartman:
 
-### 2. Import each camera (brookfield)
+   ```bash
+   mkdir -p ~/upload && grep -v '/Cameras/Vinod/' ~/photo-batch.txt | while read -r f; do
+     m=$(find ~/Pictures/$(date +%Y) -name "$(basename "$f")" -print -quit)
+     [ -n "$m" ] && cp -p "$m" ~/upload/
+   done
+   ```
 
-`waypipe ssh 192.168.1.20 shotwell`, then **File → Import From Folder…** →
-`~/Sync/Cameras/<Person>/Camera` → **Copy Photos** (never "import in place": step 4 deletes
-the originals). One camera at a time. The import is recursive, so clear out junk
-subfolders first (Avik's phone has `Camera/thumbnails/`).
+   This copies originals. For photos edited in Shotwell (edits live in `photo.db`), use
+   **File → Export…**, format **Current**, to `~/upload` instead. Then `scp -r
+   192.168.1.20:upload ~/` on brookfield, drag it into the album on photos.google.com, and
+   remove `~/upload` on both machines and `~/photo-batch.txt`.
 
-### 3. Tag and cull
+## Photos from other sources
 
-Delete bad photos to Shotwell's Trash, then **empty the Trash and delete the files**, so
-they are gone from `~/Pictures` and not uploaded in step 5.
+For photos from email, messages or downloads. Save them to `~/Sync/Vinod/Photos-inbox` on
+brookfield; it syncs to cartman.
 
-### 4. Delete the batch from Sync (cartman)
+1. **Videos out and batch (cartman).**
 
-```bash
-xargs -d '\n' rm -v < ~/photo-batch.txt
-```
+   ```bash
+   ~/Sync/Vinod/bin/video-mv -n ~/Sync/Vinod/Photos-inbox   # dry run, then without -n
+   find ~/Sync/Vinod/Photos-inbox -maxdepth 1 -type f > ~/inbox-batch.txt
+   ```
 
-### 5. Upload everyone but Vinod to "Miscellaneous YYYY"
+2. **Import (Shotwell).** **File → Import From Folder…** → `~/Sync/Vinod/Photos-inbox` →
+   **Copy Photos**, as its own import so **Last Import** shows only these.
+3. **Fix dates and cull.** In **Last Import**, photos without an EXIF date show the import
+   date; fix them with **Photos → Adjust Date and Time…**. Delete bad ones and empty the
+   Trash, deleting the files.
+4. **Export for Google.** In **Last Import**, select all → **File → Export…**, format
+   **Current**, to `~/upload`. Then `scp -r 192.168.1.20:upload ~/` on brookfield, drag it
+   into photos.google.com, and remove `~/upload` on both machines.
+5. **Empty the inbox (cartman).** This clears it on brookfield too.
 
-Gather the kept photos into `~/upload` on cartman, one of two ways:
-
-- **No edits in Shotwell (the usual case):** copy the originals, found by name.
-
-  ```bash
-  mkdir -p ~/upload && grep -v '/Cameras/Vinod/' ~/photo-batch.txt | while read -r f; do
-    m=$(find ~/Pictures/$(date +%Y) -name "$(basename "$f")" -print -quit)
-    [ -n "$m" ] && cp -p "$m" ~/upload/
-  done
-  ```
-
-  Adjust the year if the batch spans a new year.
-
-- **Rotated, cropped or adjusted photos:** Shotwell keeps edits in `photo.db`, not in the
-  file, so originals would upload unedited. Select those people's photos in Shotwell and
-  use **File → Export…**, format **Current**, to `~/upload` (the dialog browses cartman).
-
-Then on brookfield:
-
-```bash
-scp -r 192.168.1.20:upload ~/
-```
-
-Drag `~/upload` into the album on photos.google.com. When the upload finishes, remove
-`~/upload` on both machines and `~/photo-batch.txt` on cartman.
-
-The separate "pick the best for Shutterfly" flow isn't written up yet.
+   ```bash
+   xargs -d '\n' rm -v < ~/inbox-batch.txt && rm ~/inbox-batch.txt
+   ```

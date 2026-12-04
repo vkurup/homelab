@@ -106,7 +106,8 @@ pin the version. **Google stays on until a B2 restore is verified.**
 - [ ] Import `~/Pictures` (optionally merge a Takeout for albums); check counts and dates
 - [ ] Immich app with auto-backup on all five phones, over the tailnet
 - [ ] Test-restore the photos from B2
-- [ ] Retire the camera folders in Syncthing and the Shotwell workflow; then downgrade Google
+- [ ] Retire the camera folders in Syncthing, `~/Sync/Vinod/Photos-inbox` (upload to Immich
+      instead) and the Shotwell workflow; then downgrade Google
 
 ---
 
