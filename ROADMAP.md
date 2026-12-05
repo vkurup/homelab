@@ -407,6 +407,29 @@ those hold code, logs and cron output, get worked on by Claude often, and some a
 
 ---
 
+## WS31: Local AI Assistant (exploring)
+
+Goal: an assistant I can trust with personal information, one that finds insights and helps
+with tasks and goals without step-by-step direction. Local models first. Inspired by Craig
+Andera's OpenClaw post (2026-12-04).
+
+Constraint: no machine here has a real GPU (cartman i3-N305 / 30GB, brookfield i7-1165G7 /
+15GB, the mini PC's AMD iGPU). Small models (3-8B) run on CPU at a few tokens per second, and
+small models are weakest at the multi-step tool use an autonomous agent needs.
+
+- [ ] Run Ollama + Open WebUI on cartman (in `compose.yml`, `ai.home.kurup.net`); try an 8B
+      and a 3B model on real questions and judge speed and quality
+- [ ] Insights test: Khoj (or Open WebUI's document search) over a low-risk corpus such as
+      `home-inventory/`, with a scheduled digest
+- [ ] Decide hardware vs hybrid: a big-unified-memory box (Strix Halo 128GB, Mac 64GB+) for
+      capable local models, or data and memory local with reasoning on a hosted model
+- [ ] Autonomy test: Hermes Agent, NanoClaw or OpenClaw, with read-only data access, the
+      sandbox on, Telegram, and an allowlist. Prompt injection, not model location, is the
+      main trust risk once an agent has tools and personal data
+- [ ] Ties to WS29: which records the assistant may read
+
+---
+
 ## Someday / Maybe
 
 - **Audiobookshelf:** audiobooks and podcasts, on the same `/data` layout (maybe with WS13)

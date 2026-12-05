@@ -23,6 +23,8 @@ Forked from [sebgl/htpc-download-box](https://github.com/sebgl/htpc-download-box
 | netdata | netdata.home.kurup.net | 19999 | System metrics (CPU, memory, disk, network) |
 | gluetun | — | — | VPN gateway (PureVPN via OpenVPN) |
 | grampsweb | grampsweb.home.kurup.net | 5000 | Genealogy app |
+| open-webui | ai.home.kurup.net | — (internal) | Chat UI for local LLMs |
+| ollama | — | — (internal) | Local LLM runtime, CPU only; no auth, so no route |
 
 Deluge and SABnzbd run behind the VPN (`network_mode: service:gluetun`); their ports are published on the gluetun container. Most other services use host networking, with Traefik providing the `*.home.kurup.net` hostnames and TLS (LAN + Tailscale only).
 
@@ -49,6 +51,7 @@ Some settings live inside each service's config volume (`$CONFIG_ROOT/<service>/
 
 - **Deluge download location.** Set both *Download to* and *Move completed to* to `/data/torrents` in the web UI (Preferences → Downloads). The image defaults to `/downloads`, which isn't mounted — downloads will connect to peers but stall at 0% because Deluge can't write the files. `/data/torrents` matches what Sonarr/Radarr see, so completed imports work without remote-path mapping. (Don't work around this by mounting `/downloads` instead — it breaks that path consistency.)
 - **VPN P2P location.** `SERVER_COUNTRIES` in `compose.yml` must be a location your VPN provider permits P2P on, or torrents announce fine but never connect to peers.
+- **Open WebUI admin account.** The first account to sign up becomes the admin, so create yours as soon as the container is up, then turn off sign-ups (Admin Settings → General). Models are pulled by hand: `docker exec ollama ollama pull qwen3:8b`.
 
 ### Seeding & automatic cleanup
 

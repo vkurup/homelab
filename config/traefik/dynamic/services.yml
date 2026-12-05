@@ -141,6 +141,15 @@ http:
       tls:
         certResolver: cloudflare
 
+    # Open WebUI (local LLM chat). By container name over the internal ai network.
+    # Ollama gets no route: its API has no authentication.
+    open-webui:
+      rule: "Host(`ai.home.kurup.net`)"
+      entryPoints: [websecure]
+      service: open-webui
+      tls:
+        certResolver: cloudflare
+
   services:
     jellyfin:
       loadBalancer:
@@ -228,3 +237,8 @@ http:
       loadBalancer:
         servers:
           - url: "http://life103-apk:80"
+
+    open-webui:
+      loadBalancer:
+        servers:
+          - url: "http://open-webui:8080"
