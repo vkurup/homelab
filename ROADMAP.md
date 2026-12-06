@@ -425,6 +425,13 @@ small models are weakest at the multi-step tool use an autonomous agent needs.
       - Quality: summarised notes correctly but embellished; restating, not insight
       Usable for occasional short questions only; not for an assistant reading my data and
       reasoning over several steps. Setup is in git (commit 37d8e6f) if it's ever wanted again.
+- [x] One-off test of qwen3:30b-a3b (MoE, ~3B active) on cartman, 2026-12-05: 18GB RAM,
+      ~10 tok/s on short prompts, 5-6 with a page of input, reads ~20 tok/s; always thinks.
+      Task: 19 inventory items, "what's overdue, which warranties end within 6 months".
+      Avoided both traps (expired Pixel 9a, Yoga outside window) but each of two runs missed
+      one real item (Pixel 10a warranty; fridge service). 2-7 min per answer. Smarter than
+      8B, still unreliable and slow here. Firebat (Ryzen 7735HS, 16GB, dual-channel, 680M)
+      would be ~2x faster but needs 32GB+ RAM for this model.
 - [ ] Insights test: Khoj over a low-risk corpus such as `home-inventory/`, with a scheduled
       digest (needs a faster model first, local or hosted)
 - [ ] Decide hardware vs hybrid: a big-unified-memory box (Strix Halo 128GB, Mac 64GB+) for
