@@ -162,7 +162,6 @@ services:
     networks:
       - default   # unchanged: reaches host-networked services via 192.168.1.20
       - life103   # added: reach life103-api and ntfy by container name
-      - ai        # reach open-webui by container name
 
   homepage:
     container_name: homepage
@@ -403,56 +402,6 @@ services:
     networks:
       - life103
 
-  # Local LLMs (exploration). Ollama runs the models; Open WebUI is the chat UI in front.
-  # Both sit on the internal `ai` network with no host ports. That matters most for
-  # Ollama: its API has no authentication at all, so anything that can reach port 11434
-  # can run models or pull/delete them. Only Open WebUI talks to it, and Open WebUI has
-  # its own login, so Traefik is the only way in, the same as life103.
-  #
-  # CPU only: cartman's i3-N305 has an Intel iGPU, which stock Ollama does not use.
-  # Expect small models (3-8B, 4-bit) at a few tokens per second.
-  ollama:
-    container_name: ollama
-    image: ollama/ollama:0.40.21
-    restart: unless-stopped
-    environment:
-      - TZ=${TZ}
-      # One model in memory, one request at a time. Each extra loaded model or parallel
-      # slot costs gigabytes, and this box also runs Jellyfin and the ZFS ARC.
-      - OLLAMA_MAX_LOADED_MODELS=1
-      - OLLAMA_NUM_PARALLEL=1
-      # Unload after 10 idle minutes so an 8B model's ~6GB goes back to the ARC.
-      - OLLAMA_KEEP_ALIVE=10m
-    # Ceiling, so a too-large model fails to load instead of pushing cartman into swap.
-    mem_limit: 16g
-    volumes:
-      # Under MEDIA_ROOT like netdata, not CONFIG_ROOT: model weights are multi-GB,
-      # re-downloadable, and would bloat the hourly snapshots and the B2 backup.
-      - ${MEDIA_ROOT}/ollama:/root/.ollama
-    networks:
-      - ai
-
-  open-webui:
-    container_name: open-webui
-    image: ghcr.io/open-webui/open-webui:v0.13.5
-    restart: unless-stopped
-    depends_on:
-      - ollama
-    environment:
-      - TZ=${TZ}
-      - OLLAMA_BASE_URL=http://ollama:11434
-      - WEBUI_URL=https://ai.home.kurup.net
-      # Keep usage data in the house.
-      - ANONYMIZED_TELEMETRY=false
-      - SCARF_NO_ANALYTICS=true
-      - DO_NOT_TRACK=true
-    volumes:
-      # CONFIG_ROOT on purpose: chats, uploaded documents and the user database are the
-      # personal data here, so they belong in the snapshots and the backup.
-      - ${CONFIG_ROOT}/open-webui:/app/backend/data
-    networks:
-      - ai
-
 volumes:
   scrutiny-influxdb:
 
@@ -460,7 +409,4 @@ networks:
   # Internal to the three life103 containers. Traefik joins it (see below) to route by
   # container name; nothing here is published to a host port.
   life103:
-    driver: bridge
-  # Internal to ollama and open-webui; Traefik joins it to reach open-webui.
-  ai:
     driver: bridge

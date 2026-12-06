@@ -71,12 +71,6 @@
         href: https://grampsweb.home.kurup.net
         description: Genealogy
 
-- AI:
-    - Open WebUI:
-        href: https://ai.home.kurup.net
-        description: Local LLM chat (Ollama)
-        icon: open-webui.png
-
 - System:
     - Traefik:
         href: https://traefik.home.kurup.net

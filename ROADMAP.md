@@ -417,10 +417,16 @@ Constraint: no machine here has a real GPU (cartman i3-N305 / 30GB, brookfield i
 15GB, the mini PC's AMD iGPU). Small models (3-8B) run on CPU at a few tokens per second, and
 small models are weakest at the multi-step tool use an autonomous agent needs.
 
-- [ ] Run Ollama + Open WebUI on cartman (in `compose.yml`, `ai.home.kurup.net`); try an 8B
-      and a 3B model on real questions and judge speed and quality
-- [ ] Insights test: Khoj (or Open WebUI's document search) over a low-risk corpus such as
-      `home-inventory/`, with a scheduled digest
+- [x] Run Ollama + Open WebUI on cartman (2026-12-05): **too slow, removed.** All 8 cores
+      pinned while generating. Measured (tokens/s, write / read):
+      - qwen3:8b: 5-6 / 13. Thinking on: ~1 min for a two-sentence answer; off: ~10 s
+      - qwen3:4b: 9 / 26-29, but this tag always thinks (ignores think=false), so short
+        answers took ~50 s; one page of notes in, three bullets out: 2 min 20 s
+      - Quality: summarised notes correctly but embellished; restating, not insight
+      Usable for occasional short questions only; not for an assistant reading my data and
+      reasoning over several steps. Setup is in git (commit 37d8e6f) if it's ever wanted again.
+- [ ] Insights test: Khoj over a low-risk corpus such as `home-inventory/`, with a scheduled
+      digest (needs a faster model first, local or hosted)
 - [ ] Decide hardware vs hybrid: a big-unified-memory box (Strix Halo 128GB, Mac 64GB+) for
       capable local models, or data and memory local with reasoning on a hosted model
 - [ ] Autonomy test: Hermes Agent, NanoClaw or OpenClaw, with read-only data access, the
