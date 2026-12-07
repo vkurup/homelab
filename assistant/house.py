@@ -10,6 +10,7 @@ import json
 import os
 import re
 import subprocess
+import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -25,9 +26,9 @@ KUMA_KEY = os.environ.get("UPTIME_KUMA_API_KEY", "")
 HC_KEY = os.environ.get("HEALTHCHECKS_API_KEY", "")
 
 DISK_FULL_PCT = 85
-# Mounts worth watching; ZFS datasets under the pool share its free space, so one of them
-# stands in for the pool.
-DISKS = ["/", "/boot/efi", "/mnt/storage/config", "/media/vinod/wdmybook4tb"]
+# Plain filesystems only. ZFS datasets report their own usage against the whole pool's free
+# space, so a percentage for them means little; the pool is 4.8T with plenty free.
+DISKS = ["/", "/boot/efi", "/media/vinod/wdmybook4tb"]
 
 
 def get(url, headers=None, timeout=15):
@@ -127,7 +128,12 @@ def scrutiny_problems(now: datetime):
 def disk_usage():
     usage = {}
     for mount in DISKS:
-        raw = json.loads(get(f"{NETDATA}/api/v1/data?chart=disk_space.{mount}&points=1&after=-60&format=json"))
+        try:
+            raw = json.loads(get(f"{NETDATA}/api/v1/data?chart=disk_space.{mount}&points=1&after=-60&format=json"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                continue  # netdata dropped the chart (unmounted disk): not a problem itself
+            raise
         labels, row = raw["labels"], raw["data"][0]
         avail, used = row[labels.index("avail")], row[labels.index("used")]
         usage[mount] = round(used / (used + avail) * 100) if used + avail else 0
