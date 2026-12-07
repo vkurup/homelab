@@ -402,8 +402,9 @@ services:
     networks:
       - life103
 
-  # Personal assistant (ROADMAP WS31), stage 1: phone check-ins -> the private life repo.
-  # Listens on an ntfy topic and commits each message to a clone of life.git; code in
+  # Personal assistant (ROADMAP WS31): phone check-ins -> the private life repo, and the
+  # scheduled life digest (Sun 07:00), writing prompt (Fri 18:00) and check (Sat 14:00).
+  # Commits each check-in to a clone of life.git; code and formats in
   # ./assistant. On the life103 network only to reach ntfy by name: no ports, no route.
   # Later stages add read-only mounts; keep everything else out of this container.
   assistant:

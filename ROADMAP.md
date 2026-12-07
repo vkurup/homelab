@@ -434,8 +434,9 @@ OpenClaw, nanoMuse) is worth it.
   `.env`.
 
 **Build, each stage usable on its own:**
-- [ ] 1. `life` repo + duplicacy, ntfy topics, listener -> `inbox/`
-- [ ] 2. Life digest, appointment summary, writing prompt: templated, no model
+- [x] 1. `life` repo + duplicacy, ntfy topics, listener -> `inbox/` (2026-12-06)
+- [x] 2. Life digest, appointment summary, writing prompt: templated, no model (2026-12-06).
+      Formats in `assistant/checkins.py`; text `digest`, `summary` or `prompt` for one now
 - [ ] 3. House digest + daily change alerts
 - [ ] 4. Writing suggestions via hosted model
 - [ ] End-of-February review
