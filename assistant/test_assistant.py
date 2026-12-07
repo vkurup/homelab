@@ -97,14 +97,48 @@ class Messages(unittest.TestCase):
         self.assertIsNotNone(messages.writing_check(date(2027, 1, 16), date(2027, 1, 9)))
 
 
+class House(unittest.TestCase):
+    def test_inventory(self):
+        import house
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "fridge.yaml").write_text(
+                "name: Refrigerator\nmaintenance:\n  interval_months: 6\n  next_due: 2026-10-10\n")
+            Path(d, "phone.yaml").write_text("name: Pixel 10a\nwarranty_expires: 2027-02-01\n")
+            Path(d, "old.yaml").write_text(
+                "name: Old\nretired_date: 2025-01-01\nwarranty_expires: 2027-01-01\n")
+            Path(d, "car.yaml").write_text(
+                "name: Car\nmaintenance:\n  - task: Inspection\n    next_due: 2026-12-20\n"
+                "  - task: Oil\n    next_due:\n")
+            body = "\n".join(house.inventory_lines(date(2026, 12, 6), Path(d)))
+        self.assertIn("Refrigerator: service (due Oct 10, 2026)", body)
+        self.assertIn("Car: Inspection (due Dec 20)", body)
+        self.assertIn("Pixel 10a (ends Feb 01, 2027)", body)
+        self.assertNotIn("Old", body)
+
+    def test_roadmap_on_this_repo(self):
+        import house
+        lines = house.roadmap_lines(date.today(), Path(__file__).resolve().parent.parent)
+        self.assertTrue(any(l.startswith("  WS23 ") for l in lines), lines)
+        self.assertTrue(any(l.startswith("  WS31 ") for l in lines), lines)
+
+    def test_changes_and_carry_over(self):
+        import house
+        prev = {"disk:/": "Disk / is 90% full", "kuma:jellyfin": "jellyfin is down"}
+        found = {"disk:/": "Disk / is 90% full", "scrutiny:1": "Disk sda: failed"}
+        cur = house.carry_over(prev, found, ["Uptime Kuma"])  # kuma unreachable: keep its problem
+        self.assertEqual(house.changes(prev, cur), (["Disk sda: failed"], []))
+        self.assertEqual(house.changes(prev, found), (["Disk sda: failed"], ["jellyfin is down"]))
+
+
 class Schedule(unittest.TestCase):
     def test_due(self):
         import os
         os.environ.update(NTFY_URL="http://x", ASSISTANT_TOPIC_IN="i", ASSISTANT_TOPIC_OUT="o")
         import main
         sun_8am = datetime(2027, 1, 17, 8, 0)
-        self.assertEqual([n for n, _ in main.due(sun_8am, {})], ["life_digest"])
-        sent = {"life_digest": datetime(2027, 1, 17, 7, 0).isoformat()}
+        self.assertEqual([n for n, _ in main.due(sun_8am, {})], ["life_digest", "house_digest"])
+        sent = {"life_digest": datetime(2027, 1, 17, 7, 0).isoformat(),
+                "house_digest": datetime(2027, 1, 17, 7, 5).isoformat()}
         self.assertEqual(list(main.due(sun_8am, sent)), [])
         self.assertEqual(list(main.due(datetime(2027, 1, 17, 14, 0), {})), [])  # too late
 

@@ -21,6 +21,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import checkins
+import house
 import messages
 
 NTFY = os.environ["NTFY_URL"].rstrip("/")
@@ -28,28 +29,45 @@ TOPIC_IN = os.environ["ASSISTANT_TOPIC_IN"]
 TOPIC_OUT = os.environ["ASSISTANT_TOPIC_OUT"]
 BARE = os.environ.get("LIFE_BARE", "/repo/life.git")
 CLONE = Path(os.environ.get("LIFE_CLONE", "/data/life"))
+# Read-only sources for the house digest: (source, clone). homelab comes from its public
+# GitHub repo rather than a mount, so the container never sees cartman's homelab/.env.
+READ_ONLY = [(os.environ.get("INVENTORY_BARE", "/repo/home-inventory.git"), house.INVENTORY),
+             (os.environ.get("HOMELAB_REPO", "https://github.com/vkurup/homelab.git"), house.HOMELAB)]
 FEED = os.environ.get("BLOG_FEED", "https://kurup.com/index.xml")
 # Resume points, so a restart neither drops nor repeats check-ins or scheduled messages.
 LAST_ID = Path("/data/last_id")
 JOB_STATE = Path("/data/jobs.json")
+PROBLEMS = Path("/data/problems.json")
+ALERT_EVERY = timedelta(hours=1)
 
 GIT = threading.Lock()
 
 # (name, weekday Mon=0, hour, minute). A job missed while the container was down still runs
 # if it's less than LATE_LIMIT late; older ones are skipped rather than sent stale.
-JOBS = [("life_digest", 6, 7, 0), ("writing_prompt", 4, 18, 0), ("writing_check", 5, 14, 0)]
+JOBS = [("life_digest", 6, 7, 0), ("house_digest", 6, 7, 5),
+        ("writing_prompt", 4, 18, 0), ("writing_check", 5, 14, 0)]
 LATE_LIMIT = timedelta(hours=6)
 
 
 # --- git and data ----------------------------------------------------------------------
 
-def git(*args):
-    subprocess.run(["git", "-C", str(CLONE), *args], check=True, capture_output=True)
+def git(*args, repo=CLONE):
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def clone(source, dest):
+    if not (dest / ".git").exists():
+        subprocess.run(["git", "clone", "-q", source, str(dest)], check=True)
+
+
+def refresh_read_only():
+    for source, dest in READ_ONLY:
+        clone(source, dest)
+        git("pull", "-q", "--ff-only", repo=dest)
 
 
 def ensure_clone():
-    if not (CLONE / ".git").exists():
-        subprocess.run(["git", "clone", "-q", BARE, str(CLONE)], check=True)
+    clone(BARE, CLONE)
     git("config", "user.name", "assistant")
     git("config", "user.email", "assistant@cartman")
     git("config", "pull.rebase", "true")
@@ -98,11 +116,16 @@ def build(name, today=None):
         return messages.writing_check(today, last_post())
     if name == "summary":
         return messages.pt_summary(cs, today)
+    if name == "house_digest":
+        with GIT:
+            refresh_read_only()
+        return house.house_digest(today)
     raise KeyError(name)
 
 
 # Words that ask for a message now instead of being logged.
-COMMANDS = {"digest": "life_digest", "summary": "summary", "prompt": "writing_prompt"}
+COMMANDS = {"digest": "life_digest", "summary": "summary", "prompt": "writing_prompt",
+            "house": "house_digest"}
 
 
 def record(msg):
@@ -159,8 +182,28 @@ def due(now: datetime, state: dict):
             yield name, at
 
 
+def check_alerts():
+    """Message only about problems that appeared or cleared since the last check."""
+    previous = json.loads(PROBLEMS.read_text()) if PROBLEMS.exists() else {}
+    found, unreachable = house.problems()
+    current = house.carry_over(previous, found, unreachable)
+    new, resolved = house.changes(previous, current)
+    if new:
+        send("Cartman: problem", "\n".join(new))
+    if resolved:
+        send("Cartman: resolved", "\n".join(resolved))
+    PROBLEMS.write_text(json.dumps(current))
+
+
 def schedule_loop():
+    last_alert = datetime.min
     while True:
+        if datetime.now() - last_alert >= ALERT_EVERY:
+            last_alert = datetime.now()
+            try:
+                check_alerts()
+            except Exception:
+                traceback.print_exc()
         try:
             state = json.loads(JOB_STATE.read_text()) if JOB_STATE.exists() else {}
             for name, at in due(datetime.now(), state):

@@ -437,7 +437,8 @@ OpenClaw, nanoMuse) is worth it.
 - [x] 1. `life` repo + duplicacy, ntfy topics, listener -> `inbox/` (2026-12-06)
 - [x] 2. Life digest, appointment summary, writing prompt: templated, no model (2026-12-06).
       Formats in `assistant/checkins.py`; text `digest`, `summary` or `prompt` for one now
-- [ ] 3. House digest + daily change alerts
+- [x] 3. House digest + change alerts (2026-12-06). Hourly checks; Uptime Kuma and
+      healthchecks.io need API keys in `.env`. Text `house` for one now
 - [ ] 4. Writing suggestions via hosted model
 - [ ] End-of-February review
 

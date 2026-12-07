@@ -403,10 +403,12 @@ services:
       - life103
 
   # Personal assistant (ROADMAP WS31): phone check-ins -> the private life repo, and the
-  # scheduled life digest (Sun 07:00), writing prompt (Fri 18:00) and check (Sat 14:00).
+  # scheduled life digest (Sun 07:00), writing prompt (Fri 18:00) and check (Sat 14:00),
+  # plus the house digest (Sun 07:05) and hourly cartman alerts, sent only on change.
   # Commits each check-in to a clone of life.git; code and formats in
   # ./assistant. On the life103 network only to reach ntfy by name: no ports, no route.
-  # Later stages add read-only mounts; keep everything else out of this container.
+  # It reads Scrutiny and netdata over the LAN and clones homelab from GitHub; keep every
+  # other host path, the docker socket and homelab/.env out of this container.
   assistant:
     container_name: assistant
     build: ./assistant
@@ -417,8 +419,12 @@ services:
       NTFY_URL: http://ntfy:8080
       ASSISTANT_TOPIC_IN: ${ASSISTANT_TOPIC_IN}
       ASSISTANT_TOPIC_OUT: ${ASSISTANT_TOPIC_OUT}
+      # Optional: each check stays off until its key is set (read-only keys are enough).
+      UPTIME_KUMA_API_KEY: ${UPTIME_KUMA_API_KEY:-}
+      HEALTHCHECKS_API_KEY: ${HEALTHCHECKS_API_KEY:-}
     volumes:
       - ${CONFIG_ROOT}/life.git:/repo/life.git          # main copy; in the backup sweep
+      - ${CONFIG_ROOT}/home-inventory.git:/repo/home-inventory.git:ro
       - ${CONFIG_ROOT}/assistant:/data                   # its clone and resume state
     networks:
       - life103
