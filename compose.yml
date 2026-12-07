@@ -402,6 +402,28 @@ services:
     networks:
       - life103
 
+  # Personal assistant (ROADMAP WS31), stage 1: phone check-ins -> the private life repo.
+  # Listens on an ntfy topic and commits each message to a clone of life.git; code in
+  # ./assistant. On the life103 network only to reach ntfy by name: no ports, no route.
+  # Later stages add read-only mounts; keep everything else out of this container.
+  assistant:
+    container_name: assistant
+    build: ./assistant
+    restart: unless-stopped
+    user: "${PUID}:${PGID}"  # owns life.git, so git doesn't refuse it as "dubious ownership"
+    environment:
+      TZ: ${TZ}
+      NTFY_URL: http://ntfy:8080
+      ASSISTANT_TOPIC_IN: ${ASSISTANT_TOPIC_IN}
+      ASSISTANT_TOPIC_OUT: ${ASSISTANT_TOPIC_OUT}
+    volumes:
+      - ${CONFIG_ROOT}/life.git:/repo/life.git          # main copy; in the backup sweep
+      - ${CONFIG_ROOT}/assistant:/data                   # its clone and resume state
+    networks:
+      - life103
+    depends_on:
+      - ntfy
+
 volumes:
   scrutiny-influxdb:
 
