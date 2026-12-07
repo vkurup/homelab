@@ -407,16 +407,41 @@ those hold code, logs and cron output, get worked on by Claude often, and some a
 
 ---
 
-## WS31: Local AI Assistant (exploring)
+## WS31: Personal Assistant (life digest + house digest)
 
-Goal: an assistant I can trust with personal information, one that finds insights and helps
-with tasks and goals without step-by-step direction. Local models first. Inspired by Craig
-Andera's OpenClaw post (2026-12-04).
+Decided 2026-12-06. A small assistant on cartman to support two personal goals (the goals,
+targets and personal details are in the private `~/dev/life/PLAN.md`, not here: this repo is
+public). Review at the end of February, then decide whether an agent framework (Hermes,
+OpenClaw, nanoMuse) is worth it.
 
-Constraint: no machine here has a real GPU (cartman i3-N305 / 30GB, brookfield i7-1165G7 /
-15GB, the mini PC's AMD iGPU). Small models (3-8B) run on CPU at a few tokens per second, and
-small models are weakest at the multi-step tool use an autonomous agent needs.
+**Design**
+- **Data:** private repo `~/dev/life` (first step of WS29). Main copy on cartman (always on),
+  working copy on brookfield, never on GitHub, in duplicacy. Its CLAUDE.md limits what
+  Claude reads.
+- **Check-ins:** ntfy both ways, two unguessable topics, tailnet only. A listener appends
+  messages to `inbox/YYYY-MM.md` and commits; short prefixes are parsed by scripts.
+  Signal (signal-cli) if typing in the ntfy app gets old.
+- **Life digest (weekly), writing prompt and appointment summaries:** scripts + templates.
+  **Personal and health data never goes to a model.**
+- **House digest:** weekly + daily alert only on change. Sources: home-inventory, ROADMAP +
+  git history, Scrutiny / Uptime Kuma / healthchecks / drift-check. Scripts extract facts,
+  never raw logs, `.env` or crontab. No `my-finances` for now.
+- **Models:** a hosted model (Claude API) only for writing suggestions and ranking house
+  facts, fed non-personal facts. No agent framework until the review.
+- **Code:** `homelab/assistant/`, one `assistant` compose service (listener + in-container
+  scheduler), internal network, no ports, no route. Mounts: `life/` rw, `home-inventory/`
+  and `homelab/` ro; service health via APIs, no docker socket. API key and ntfy topics in
+  `.env`.
 
+**Build, each stage usable on its own:**
+- [ ] 1. `life` repo + duplicacy, ntfy topics, listener -> `inbox/`
+- [ ] 2. Life digest, appointment summary, writing prompt: templated, no model
+- [ ] 3. House digest + daily change alerts
+- [ ] 4. Writing suggestions via hosted model
+- [ ] End-of-February review
+
+**Background: local-model exploration (2026-12-05).** Inspired by Craig Andera's OpenClaw
+post. No machine here has a real GPU, so local models were tried on cartman and removed:
 - [x] Run Ollama + Open WebUI on cartman (2026-12-05): **too slow, removed.** All 8 cores
       pinned while generating. Measured (tokens/s, write / read):
       - qwen3:8b: 5-6 / 13. Thinking on: ~1 min for a two-sentence answer; off: ~10 s
@@ -432,14 +457,6 @@ small models are weakest at the multi-step tool use an autonomous agent needs.
       one real item (Pixel 10a warranty; fridge service). 2-7 min per answer. Smarter than
       8B, still unreliable and slow here. Firebat (Ryzen 7735HS, 16GB, dual-channel, 680M)
       would be ~2x faster but needs 32GB+ RAM for this model.
-- [ ] Insights test: Khoj over a low-risk corpus such as `home-inventory/`, with a scheduled
-      digest (needs a faster model first, local or hosted)
-- [ ] Decide hardware vs hybrid: a big-unified-memory box (Strix Halo 128GB, Mac 64GB+) for
-      capable local models, or data and memory local with reasoning on a hosted model
-- [ ] Autonomy test: Hermes Agent, NanoClaw or OpenClaw, with read-only data access, the
-      sandbox on, Telegram, and an allowlist. Prompt injection, not model location, is the
-      main trust risk once an agent has tools and personal data
-- [ ] Ties to WS29: which records the assistant may read
 
 ---
 
