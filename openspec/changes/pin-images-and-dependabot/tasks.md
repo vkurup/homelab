@@ -127,3 +127,18 @@ It is permanent and cannot be undone.
 - [x] 7.2 Confirm the dependency graph is now available
       (`gh api repos/vkurup/homelab/dependency-graph/sbom` should stop returning 404)
 - [ ] 7.3 Re-check the Dependabot tab, then continue at 4.5c
+
+## 8. Enforce the cooldown in CI
+
+Found 2026-12-07: Dependabot's cooldown is not applied to ghcr.io images. homepage was
+proposed at 2, 11 and 4 days old (#15, #22, #27) and a grampsweb digest at 11 days (#24);
+Docker Hub images always respected it. Docker Hub bumps also arrive without release notes,
+since Dependabot can only link notes for images it can map to a GitHub repo.
+
+- [x] 8.1 `bin/check-image-age`: for each image reference a PR adds to `compose.yml`, look up
+      its publish date (GitHub release; first LinuxServer build; registry build time for
+      digests) and fail under 14 days. Unknown date source fails, not passes.
+- [x] 8.2 `.github/workflows/image-age.yml` runs it on every PR that touches `compose.yml`
+- [x] 8.3 Replayed against past PRs: flags homepage in #15/#22/#27 and grampsweb in #24,
+      passes everything else
+- [ ] 8.4 Watch the first Dependabot run after merge (Sunday) and confirm the check reports
