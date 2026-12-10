@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Fail if a compose.yml change introduces an image release younger than the cooldown.
+
+Dependabot's own cooldown is not applied to ghcr.io images (homepage was proposed at 5, 8 and
+11 days old), so this re-checks every new image reference against a real publish date:
+
+- version tags: the GitHub release date of that version. For LinuxServer images, the first
+  LinuxServer build that shipped the version, which is never earlier than upstream's release.
+- digests: the image's build time, read from the registry.
+
+An image with no known date source fails rather than passes, so a gap is never silent.
+
+Usage: bin/check-image-age --base <git ref> [--head <git ref>] [--days 14] [--now YYYY-MM-DD]
+"""
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+# Image (registry prefix removed) -> GitHub repo whose releases carry the image's version tags.
+UPSTREAM = {
+    "traefik": "traefik/traefik",
+    "gethomepage/homepage": "gethomepage/homepage",
+    "louislam/uptime-kuma": "louislam/uptime-kuma",
+    "netdata/netdata": "netdata/netdata",
+    "binwiederhier/ntfy": "binwiederhier/ntfy",
+    "redis": "redis/redis",
+}
+# Our own image, deliberately unversioned (see dependabot.yml ignore list).
+SKIP = {"vkurup/life103-backend"}
+# LinuxServer repos publish thousands of releases; give up after this many pages and fail.
+MAX_PAGES = 10
+
+
+def github(path):
+    req = urllib.request.Request("https://api.github.com" + path)
+    req.add_header("Accept", "application/vnd.github+json")
+    if os.environ.get("GITHUB_TOKEN"):
+        req.add_header("Authorization", "Bearer " + os.environ["GITHUB_TOKEN"])
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def parse_time(s):
+    # Registries give nanosecond precision, which fromisoformat rejects; seconds are plenty.
+    s = re.sub(r"\.\d+", "", s).replace("Z", "+00:00")
+    t = dt.datetime.fromisoformat(s)
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def images_in(ref, path):
+    text = subprocess.run(
+        ["git", "show", f"{ref}:{path}"], capture_output=True, text=True, check=True
+    ).stdout
+    return set(re.findall(r"^[ \t]*image:[ \t]*(\S+)", text, re.MULTILINE))
+
+
+def split_ref(ref):
+    """'lscr.io/linuxserver/sonarr:4.0.19' -> (registry, repo, tag, digest)."""
+    digest = None
+    if "@" in ref:
+        ref, digest = ref.split("@", 1)
+    name, _, tag = ref.rpartition(":") if ":" in ref.split("/")[-1] else (ref, "", "latest")
+    parts = name.split("/")
+    if "." in parts[0] or ":" in parts[0]:
+        registry, repo = parts[0], "/".join(parts[1:])
+    else:
+        registry, repo = "docker.io", name
+    if registry == "docker.io" and "/" not in repo:
+        repo = "library/" + repo
+    return registry, repo, tag, digest
+
+
+def linuxserver_first_build(app, version, cutoff):
+    """Earliest LinuxServer release that shipped `version`. Stops early once one older than
+    `cutoff` is found, since that already settles the check."""
+    pattern = re.compile(r"^v?" + re.escape(version.lstrip("v")) + r"(?=[-.]|ubu|$)")
+    earliest = None
+    for page in range(1, MAX_PAGES + 1):
+        releases = github(f"/repos/linuxserver/docker-{app}/releases?per_page=100&page={page}")
+        if not releases:
+            break
+        for rel in releases:
+            if pattern.match(rel["tag_name"]):
+                t = parse_time(rel["published_at"])
+                earliest = t if earliest is None or t < earliest else earliest
+                if t <= cutoff:
+                    return earliest, f"linuxserver/docker-{app} {rel['tag_name']} (or older)"
+    return earliest, f"linuxserver/docker-{app} (first build of {version})"
+
+
+def github_release(repo, tag):
+    candidates = [tag, "v" + tag, tag.split("-")[0], "v" + tag.split("-")[0]]
+    for t in dict.fromkeys(candidates):
+        rel = github(f"/repos/{repo}/releases/tags/{t}")
+        if rel and rel.get("published_at"):
+            return parse_time(rel["published_at"]), f"{repo} release {t}"
+    return None, f"{repo}: no release tagged {tag}"
+
+
+def registry_get(url, token, accept):
+    req = urllib.request.Request(url)
+    req.add_header("Authorization", "Bearer " + token)
+    req.add_header("Accept", accept)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def digest_build_time(registry, repo, digest):
+    if registry == "docker.io":
+        base = "https://registry-1.docker.io"
+        auth = f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull"
+    else:
+        base = f"https://{registry}"
+        auth = f"https://{registry}/token?scope=repository:{repo}:pull"
+    with urllib.request.urlopen(auth, timeout=30) as r:
+        body = json.load(r)
+    token = body.get("token") or body.get("access_token")
+    accept = ", ".join([
+        "application/vnd.oci.image.index.v1+json",
+        "application/vnd.docker.distribution.manifest.list.v2+json",
+        "application/vnd.oci.image.manifest.v1+json",
+        "application/vnd.docker.distribution.manifest.v2+json",
+    ])
+    manifest = registry_get(f"{base}/v2/{repo}/manifests/{digest}", token, accept)
+    if "manifests" in manifest:  # multi-arch index: cartman is amd64
+        amd64 = next(m for m in manifest["manifests"]
+                     if m.get("platform", {}).get("architecture") == "amd64"
+                     and m.get("platform", {}).get("os") == "linux")
+        manifest = registry_get(f"{base}/v2/{repo}/manifests/{amd64['digest']}", token, accept)
+    config = registry_get(f"{base}/v2/{repo}/blobs/{manifest['config']['digest']}", token, "*/*")
+    return parse_time(config["created"]), f"{registry}/{repo} build time"
+
+
+def published(ref, cutoff):
+    registry, repo, tag, digest = split_ref(ref)
+    short = repo.removeprefix("library/")
+    if short in SKIP:
+        return "skip", None, "own image, not version-managed"
+    if digest:
+        return "date", *digest_build_time(registry, repo, digest)
+    if short.startswith("linuxserver/"):
+        return "date", *linuxserver_first_build(short.split("/", 1)[1], tag, cutoff)
+    if short in UPSTREAM:
+        return "date", *github_release(UPSTREAM[short], tag)
+    return "date", None, f"no date source for {short}; add it to UPSTREAM in bin/check-image-age"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", required=True)
+    ap.add_argument("--head", default="HEAD")
+    ap.add_argument("--file", default="compose.yml")
+    ap.add_argument("--days", type=int, default=14)
+    ap.add_argument("--now", help="YYYY-MM-DD, for testing against old pull requests")
+    args = ap.parse_args()
+
+    now = (dt.datetime.fromisoformat(args.now).replace(tzinfo=dt.timezone.utc)
+           if args.now else dt.datetime.now(dt.timezone.utc))
+    cutoff = now - dt.timedelta(days=args.days)
+    new = sorted(images_in(args.head, args.file) - images_in(args.base, args.file))
+    if not new:
+        print(f"No new image references in {args.file}.")
+        return 0
+
+    rows, failed = [], False
+    for ref in new:
+        try:
+            kind, when, source = published(ref, cutoff)
+        except Exception as e:  # network or registry trouble must not read as a pass
+            kind, when, source = "date", None, f"lookup failed: {e}"
+        if kind == "skip":
+            verdict, age = "skipped", "-"
+        elif when is None:
+            verdict, age, failed = "FAIL: age unknown", "?", True
+        else:
+            days = (now - when).days
+            age = f"{'≥' if 'or older' in source else ''}{days}d ({when.date()})"
+            ok = when <= cutoff
+            verdict = "ok" if ok else f"FAIL: under {args.days} days"
+            failed |= not ok
+        rows.append((ref, age, verdict, source))
+
+    lines = ["| Image | Age (published) | Verdict | Source |", "|---|---|---|---|"]
+    lines += [f"| `{r}` | {a} | {v} | {s} |" for r, a, v, s in rows]
+    if failed:
+        lines += ["", f"Policy: no release under {args.days} days old "
+                  "(openspec/changes/pin-images-and-dependabot). Hold the failing image back on "
+                  "this branch, or bump by hand deliberately for an urgent security fix."]
+    report = "\n".join(lines)
+    print(report)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write(report + "\n")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

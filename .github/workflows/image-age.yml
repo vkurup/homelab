@@ -1,0 +1,30 @@
+---
+# Enforces the 14-day cooldown from openspec/changes/pin-images-and-dependabot. Dependabot's
+# own cooldown does not hold for ghcr.io images, so every PR that changes an image is
+# re-checked against real publish dates. A red check means: don't merge as-is.
+name: image age
+
+on:
+  pull_request:
+    paths:
+      - compose.yml
+      - bin/check-image-age
+      - .github/workflows/image-age.yml
+
+permissions:
+  contents: read
+
+jobs:
+  cooldown:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check new images are at least 14 days old
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          bin/check-image-age
+          --base ${{ github.event.pull_request.base.sha }}
+          --head ${{ github.event.pull_request.head.sha }}
