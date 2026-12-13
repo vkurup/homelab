@@ -148,7 +148,7 @@ services:
 
   traefik:
     container_name: traefik
-    image: traefik:v3.7.19
+    image: traefik:v3.8.0
     restart: unless-stopped
     ports:
       - "80:80"
@@ -165,7 +165,7 @@ services:
 
   homepage:
     container_name: homepage
-    image: ghcr.io/gethomepage/homepage:v2.8.0
+    image: ghcr.io/gethomepage/homepage:v2.10.0
     restart: unless-stopped
     network_mode: host
     environment:
@@ -366,7 +366,7 @@ services:
 
   ntfy:
     container_name: ntfy
-    image: binwiederhier/ntfy:v2.38.1
+    image: binwiederhier/ntfy:v2.38.3
     command: serve
     restart: unless-stopped
     user: "${PUID}:${PGID}"  # plain Go binary; honours PUID/PGID unlike the postgis image
