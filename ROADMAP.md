@@ -78,7 +78,12 @@ hardlink. First start sets a random password: see `docker logs qbittorrent`.
 Make Calibre-Web usable by all five of us. Every device is a Kindle or the Kindle app, so
 Send-to-Kindle email is the delivery path.
 
-- [ ] Send-to-Kindle email in Calibre-Web (SMTP relay; sender approved in each Amazon account)
+- [ ] Send-to-Kindle email in Calibre-Web, through Forward Email (already paid for, and a
+      dedicated sender keeps the Gmail and SES credentials out of Calibre-Web)
+  - [ ] Create an alias such as `books@kuruptraining.com` and generate its password
+  - [ ] Calibre-Web: `smtp.forwardemail.net`, port 465, SSL/TLS, login = the full alias address
+  - [ ] Approve that sender in each Amazon account
+  - [ ] Test with a large illustrated EPUB (Forward Email's attachment limit not confirmed)
 - [ ] An account per person, each with their Kindle address
 - [ ] The college kid's devices on the tailnet; test from off the LAN
 - [ ] A short "how to get a book" note for the family
