@@ -467,6 +467,26 @@ post. No machine here has a real GPU, so local models were tried on cartman and 
 
 ---
 
+## WS32: Hardware Watchdog on cartman
+
+On 2026-12-25 at 06:52 unattended-upgrades upgraded glibc. systemd reloaded itself
+(`Reexecuting`), and the box froze: power on, no ARP reply, and the journal stops at that line.
+The dead-man switch (WS23) alerted at 07:20, but cartman stayed down until a hard reset on
+12/30, five days later. The upgrade had finished (`dpkg --audit` clean). A hardware watchdog
+would have rebooted it within minutes.
+
+- [ ] Find which watchdog the board has (`wdctl`, `ls /dev/watchdog*`, the
+      `sp5100_tco`/`iTCO_wdt` modules) and check that it is enabled in the BIOS
+- [ ] Have systemd feed it: `RuntimeWatchdogSec=` (e.g. 1min) and `RebootWatchdogSec=` in
+      `/etc/systemd/system.conf.d/`, managed by homebook. A hung PID 1 stops feeding it,
+      which is exactly this failure
+- [ ] Test it on purpose (`echo c > /proc/sysrq-trigger` crashes the kernel) and confirm
+      cartman comes back and the containers restart by themselves
+- [ ] Note in homebook `docs/runbooks/dead-mans-switch.md`: a reboot from the watchdog
+      shows up as a short gap in the pings, and `journalctl --list-boots` shows it afterwards
+
+---
+
 ## Someday / Maybe
 
 - **Audiobookshelf:** audiobooks and podcasts, on the same `/data` layout (maybe with WS13)
