@@ -473,15 +473,24 @@ On 2026-12-25 at 06:52 unattended-upgrades upgraded glibc. systemd reloaded itse
 (`Reexecuting`), and the box froze: power on, no ARP reply, and the journal stops at that line.
 The dead-man switch (WS23) alerted at 07:20, but cartman stayed down until a hard reset on
 12/30, five days later. The upgrade had finished (`dpkg --audit` clean). A hardware watchdog
-would have rebooted it within minutes.
+would have rebooted it within minutes. No ARP reply means the kernel itself hung, not just
+systemd: the cause is unknown (a one-off driver or firmware hang, or hardware).
 
 - [ ] Find which watchdog the board has (`wdctl`, `ls /dev/watchdog*`, the
       `sp5100_tco`/`iTCO_wdt` modules) and check that it is enabled in the BIOS
 - [ ] Have systemd feed it: `RuntimeWatchdogSec=` (e.g. 1min) and `RebootWatchdogSec=` in
-      `/etc/systemd/system.conf.d/`, managed by homebook. A hung PID 1 stops feeding it,
-      which is exactly this failure
+      `/etc/systemd/system.conf.d/`, managed by homebook. A hung kernel or PID 1 stops
+      feeding it, so the board reboots itself
+- [ ] Turn lockups into recorded panics: sysctl `kernel.softlockup_panic=1`,
+      `kernel.hardlockup_panic=1`, `kernel.panic=10`, managed by homebook. 12/25 left no
+      pstore record (backend `efi_pstore` is on, `/var/lib/systemd/pstore` empty): the kernel
+      froze without panicking, and by default only a panic is saved. With these, a lockup
+      the kernel can detect is saved to pstore and reboots; the watchdog covers the rest
 - [ ] Test it on purpose (`echo c > /proc/sysrq-trigger` crashes the kernel) and confirm
-      cartman comes back and the containers restart by themselves
+      cartman comes back, the containers restart by themselves, and a record lands in
+      `/var/lib/systemd/pstore`
+- [ ] If it freezes again, suspect hardware first: memtest86+ overnight, then the power supply
+      and temperatures
 - [ ] Note in homebook `docs/runbooks/dead-mans-switch.md`: a reboot from the watchdog
       shows up as a short gap in the pings, and `journalctl --list-boots` shows it afterwards
 
