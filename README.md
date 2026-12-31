@@ -50,6 +50,7 @@ Some settings live inside each service's config volume (`$CONFIG_ROOT/<service>/
 
 - **Deluge download location.** Set both *Download to* and *Move completed to* to `/data/torrents` in the web UI (Preferences → Downloads). The image defaults to `/downloads`, which isn't mounted — downloads will connect to peers but stall at 0% because Deluge can't write the files. `/data/torrents` matches what Sonarr/Radarr see, so completed imports work without remote-path mapping. (Don't work around this by mounting `/downloads` instead — it breaks that path consistency.)
 - **VPN P2P location.** `SERVER_COUNTRIES` in `compose.yml` must be a location your VPN provider permits P2P on, or torrents announce fine but never connect to peers.
+- **Sabnzbd behind Traefik (5.2+).** Sabnzbd 5.2 rejects requests carrying an `X-Forwarded-For` header by default, so `https://sabnzbd.home.kurup.net` returns `403 External internet access denied` through Traefik even though direct `:8080` returns 200. Set `verify_xff_header = 1` and `xff_trusted_hosts = 172.18.0.0/16` in `sabnzbd.ini` (or Settings → General) so Traefik's docker bridge is trusted to supply the client IP. Login and API-key auth are unaffected. If editing `sabnzbd.ini` by hand, run `docker stop sabnzbd` first, edit, then `docker start sabnzbd` — otherwise shutdown overwrites the file.
 
 ### Seeding & automatic cleanup
 
