@@ -427,12 +427,22 @@ OpenClaw, nanoMuse) is worth it.
   messages to `inbox/YYYY-MM.md` and commits; short prefixes are parsed by scripts.
   Signal (signal-cli) if typing in the ntfy app gets old.
 - **Life digest (weekly), writing prompt and appointment summaries:** scripts + templates.
-  **Personal and health data never goes to a model.**
+  Personal and health data may go to a hosted model only under the data policy below.
 - **House digest:** weekly + daily alert only on change. Sources: home-inventory, ROADMAP +
   git history, Scrutiny / Uptime Kuma / healthchecks / drift-check. Scripts extract facts,
   never raw logs, `.env` or crontab. No `my-finances` for now.
-- **Models:** a hosted model (Claude API) only for writing suggestions and ranking house
-  facts, fed non-personal facts. No agent framework until the review.
+- **Models:** a hosted model (Claude API) for writing suggestions, ranking house facts, and
+  personal-data analysis that meets the data policy below. No agent framework until the review.
+- **Data policy (revised 2026-12-31):** "personal and health data never goes to a model" was
+  never enforceable -- LLMs are already used over `my-finances` and the dev repos. A hosted
+  model may see personal data only when **all** of these hold: the provider retains nothing and
+  does not train on the data (zero-data-retention; verified account-wide 2026-12-31). US-only
+  in-region routing needs a Business/Enterprise plan, so it is not enabled; the data
+  is scoped to a single directory; the agent has no shell access and no access to secrets
+  (vault password, keys, `.env`); untrusted web/email content is never ingested in the same
+  session as personal data (that combination is a prompt-injection exfiltration path); and raw
+  identifiers are summarized before they leave the machine. Health identifiers stay local.
+  The operational version lives in `life/CLAUDE.md` ("What may go to a model").
 - **Code:** `homelab/assistant/`, one `assistant` compose service (listener + in-container
   scheduler), internal network, no ports, no route. Mounts: `life/` rw, `home-inventory/`
   and `homelab/` ro; service health via APIs, no docker socket. API key and ntfy topics in
