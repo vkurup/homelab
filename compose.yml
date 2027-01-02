@@ -431,6 +431,112 @@ services:
     depends_on:
       - ntfy
 
+  # --- New services added in the WS7/9/16/33 batch -------------------------------
+
+  # Readeck (WS16): read-later archive. Single binary with SQLite in /readeck.
+  # Port 8000 is published for Traefik; the app is otherwise LAN/tailnet only.
+  readeck:
+    container_name: readeck
+    image: codeberg.org/readeck/readeck:0.23.6
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${CONFIG_ROOT}/readeck:/readeck
+
+  # Seerr (WS9; the project formerly called Jellyseerr). Only the config dir is
+  # persisted; the SQLite database lives inside /app/config.
+  seerr:
+    container_name: seerr
+    image: seerr/seerr:v3.5.2
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    ports:
+      - "5055:5055"
+    volumes:
+      - ${CONFIG_ROOT}/seerr:/app/config
+
+  # SparkyFitness (WS33): nutrition tracking (meals, calories, macros, food databases,
+  # water), with exercise/body/sleep/cycle as secondary features. Three containers:
+  # Postgres, the Node API on an internal network, and an nginx frontend. Only the
+  # frontend publishes a port; Traefik reaches it at http://192.168.1.20:3004.
+  # All app state (Postgres, backups and uploads) is under ${CONFIG_ROOT}, so it is
+  # covered by the config dataset's snapshots and duplicacy.
+  #
+  # SPARKY_FITNESS_TRUSTED_PROXY_HOPS=2 accounts for Traefik + the bundled nginx.
+  sparkyfitness-db:
+    container_name: sparkyfitness-db
+    image: postgres:18.3-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SPARKY_FITNESS_DB_NAME:-sparkyfitness_db}
+      POSTGRES_USER: ${SPARKY_FITNESS_DB_USER:-sparky}
+      POSTGRES_PASSWORD: ${SPARKY_FITNESS_DB_PASSWORD}
+      PUID: ${PUID}
+      GUID: ${PGID}
+    volumes:
+      - ${CONFIG_ROOT}/sparkyfitness/db:/var/lib/postgresql
+    networks:
+      - sparkyfitness
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  sparkyfitness-server:
+    container_name: sparkyfitness-server
+    image: codewithcj/sparkyfitness_server:v1.14.1
+    restart: unless-stopped
+    stop_grace_period: 20s
+    depends_on:
+      sparkyfitness-db:
+        condition: service_healthy
+    environment:
+      SPARKY_FITNESS_DB_HOST: sparkyfitness-db
+      SPARKY_FITNESS_DB_PORT: "5432"
+      SPARKY_FITNESS_DB_NAME: ${SPARKY_FITNESS_DB_NAME:-sparkyfitness_db}
+      SPARKY_FITNESS_DB_USER: ${SPARKY_FITNESS_DB_USER:-sparky}
+      SPARKY_FITNESS_DB_PASSWORD: ${SPARKY_FITNESS_DB_PASSWORD}
+      SPARKY_FITNESS_APP_DB_USER: ${SPARKY_FITNESS_APP_DB_USER:-sparky_app}
+      SPARKY_FITNESS_APP_DB_PASSWORD: ${SPARKY_FITNESS_APP_DB_PASSWORD}
+      SPARKY_FITNESS_FRONTEND_URL: https://fitness.home.kurup.net
+      SPARKY_FITNESS_API_ENCRYPTION_KEY: ${SPARKY_FITNESS_API_ENCRYPTION_KEY}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      NODE_ENV: production
+      TZ: ${TZ}
+      SPARKY_FITNESS_LOG_LEVEL: ERROR
+      SPARKY_FITNESS_TRUSTED_PROXY_HOPS: "2"
+      PUID: ${PUID}
+      GUID: ${PGID}
+    volumes:
+      - ${CONFIG_ROOT}/sparkyfitness/server/backup:/app/SparkyFitnessServer/backup
+      - ${CONFIG_ROOT}/sparkyfitness/server/uploads:/app/SparkyFitnessServer/uploads
+    networks:
+      - sparkyfitness
+
+  sparkyfitness-frontend:
+    container_name: sparkyfitness-frontend
+    image: codewithcj/sparkyfitness:v1.14.1
+    restart: unless-stopped
+    depends_on:
+      - sparkyfitness-server
+    ports:
+      - "3004:80"
+    environment:
+      SPARKY_FITNESS_FRONTEND_URL: https://fitness.home.kurup.net
+      SPARKY_FITNESS_SERVER_HOST: sparkyfitness-server
+      SPARKY_FITNESS_SERVER_PORT: "3010"
+      TZ: ${TZ}
+      PUID: ${PUID}
+      GUID: ${PGID}
+    networks:
+      - sparkyfitness
+
 volumes:
   scrutiny-influxdb:
 
@@ -438,4 +544,9 @@ networks:
   # Internal to the three life103 containers. Traefik joins it (see below) to route by
   # container name; nothing here is published to a host port.
   life103:
+    driver: bridge
+
+  # SparkyFitness's database and API are reachable only on this network. The frontend
+  # publishes 3004 to the host for Traefik and is the only entry point.
+  sparkyfitness:
     driver: bridge

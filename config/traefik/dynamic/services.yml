@@ -141,6 +141,30 @@ http:
       tls:
         certResolver: cloudflare
 
+    # Read-later archive (WS16).
+    readeck:
+      rule: "Host(`readeck.home.kurup.net`)"
+      entryPoints: [websecure]
+      service: readeck
+      tls:
+        certResolver: cloudflare
+
+    # Media requests (WS9; Seerr, formerly Jellyseerr).
+    seerr:
+      rule: "Host(`requests.home.kurup.net`)"
+      entryPoints: [websecure]
+      service: seerr
+      tls:
+        certResolver: cloudflare
+
+    # Nutrition tracking (WS33).
+    sparkyfitness:
+      rule: "Host(`fitness.home.kurup.net`)"
+      entryPoints: [websecure]
+      service: sparkyfitness
+      tls:
+        certResolver: cloudflare
+
   services:
     jellyfin:
       loadBalancer:
@@ -228,3 +252,18 @@ http:
       loadBalancer:
         servers:
           - url: "http://life103-apk:80"
+
+    readeck:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.1.20:8000"
+
+    seerr:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.1.20:5055"
+
+    sparkyfitness:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.1.20:3004"

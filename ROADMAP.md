@@ -506,6 +506,33 @@ systemd: the cause is unknown (a one-off driver or firmware hang, or hardware).
 
 ---
 
+## WS33: SparkyFitness (Nutrition Tracking)
+
+Self-hosted, privacy-first nutrition and food tracker: meals, calories, macros, food
+databases and water. Exercise, body measurements, sleep, cycle and meds are secondary.
+Source-available (non-commercial licence), fine for personal use. Mobile apps for iOS and
+Android sync with Apple Health / Android Health Connect. AI features are optional and
+BYOK. Current release: v1.14.1 (2026-12-25).
+
+Stack: `sparkyfitness-db` (postgres:18.3-alpine), `sparkyfitness-server` (API, port 3010)
+and `sparkyfitness-frontend` (nginx, port 3004). State under
+`${CONFIG_ROOT}/sparkyfitness`, so the `config` dataset snapshots and duplicacy cover it.
+
+- [ ] Decide who uses it (Vinod only or family) and whether to enable the AI features
+- [ ] compose.yml: three services pinned to a release tag, state under
+      `${CONFIG_ROOT}/sparkyfitness`; generate `SPARKY_FITNESS_DB_PASSWORD`,
+      `SPARKY_FITNESS_API_ENCRYPTION_KEY` and `BETTER_AUTH_SECRET` in `.env`; set `TZ`
+      and `SPARKY_FITNESS_FRONTEND_URL=https://fitness.home.kurup.net`
+- [ ] Traefik route `fitness.home.kurup.net` and Homepage tile; add an Uptime Kuma check
+- [ ] Bring it up: create the first (admin) account, verify the frontend proxy
+      (`/api`, `/uploads`) and that the DB and uploads are in duplicacy
+- [ ] Install the mobile app on the phones (iOS App Store, Android APK) and connect over
+      the tailnet; turn on Apple Health / Health Connect sync and any wearable
+- [ ] Import existing nutrition data, check the first week's entries; add to README and a
+      short family how-to
+
+---
+
 ## Someday / Maybe
 
 - **Audiobookshelf:** audiobooks and podcasts, on the same `/data` layout (maybe with WS13)

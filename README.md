@@ -24,6 +24,9 @@ Forked from [sebgl/htpc-download-box](https://github.com/sebgl/htpc-download-box
 | gluetun | — | — | VPN gateway (PureVPN via OpenVPN) |
 | grampsweb | grampsweb.home.kurup.net | 5000 | Genealogy app |
 | assistant | — | — (internal) | Phone check-ins to the private life repo (WS31) |
+| readeck | readeck.home.kurup.net | 8000 | Read-later archive (WS16) |
+| seerr | requests.home.kurup.net | 5055 | Media requests (WS9; formerly Jellyseerr) |
+| sparkyfitness | fitness.home.kurup.net | 3004 | Nutrition and meal tracking (WS33) |
 
 Deluge and SABnzbd run behind the VPN (`network_mode: service:gluetun`); their ports are published on the gluetun container. Most other services use host networking, with Traefik providing the `*.home.kurup.net` hostnames and TLS (LAN + Tailscale only).
 
