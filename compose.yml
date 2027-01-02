@@ -177,7 +177,7 @@ services:
 
   calibre-web:
     container_name: calibre-web
-    image: lscr.io/linuxserver/calibre-web:0.6.27
+    image: lscr.io/linuxserver/calibre-web:0.6.28
     restart: unless-stopped
     network_mode: host
     environment:
@@ -282,7 +282,7 @@ services:
   # https://www.grampsweb.org/install_setup/deployment/
   grampsweb: &grampsweb
     container_name: grampsweb
-    image: ghcr.io/gramps-project/grampsweb:latest@sha256:bf672745c0428ec37f398f51a89e07a0dabe4f2abc1038fd0952e358ae0228a3
+    image: ghcr.io/gramps-project/grampsweb:latest@sha256:f56a7e70b249b7cf2c740ae18efe90a736f9c1405e9e29656447cc84956bdba0
     #user: "1000:1000"
     restart: unless-stopped
     environment:
@@ -314,7 +314,7 @@ services:
     command: celery -A gramps_webapi.celery worker --loglevel=INFO --concurrency=2
 
   grampsweb_redis:
-    image: docker.io/library/redis:8.12.0-alpine
+    image: docker.io/library/redis:8.12.1-alpine
     container_name: grampsweb_redis
     restart: always
 
