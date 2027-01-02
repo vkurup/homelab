@@ -37,6 +37,7 @@ Deluge and SABnzbd run behind the VPN (`network_mode: service:gluetun`); their p
 ## Docs
 
 - [docs/runbooks/](docs/runbooks/) — operational runbooks (access, backups, recovery)
+- [docs/ws7-book-acquisition.md](docs/ws7-book-acquisition.md) — Shelfmark vs LazyLibrarian evaluation (WS7)
 - [ROADMAP.md](ROADMAP.md) — planned work
 
 ## Setup
@@ -54,6 +55,10 @@ Some settings live inside each service's config volume (`$CONFIG_ROOT/<service>/
 - **Deluge download location.** Set both *Download to* and *Move completed to* to `/data/torrents` in the web UI (Preferences → Downloads). The image defaults to `/downloads`, which isn't mounted — downloads will connect to peers but stall at 0% because Deluge can't write the files. `/data/torrents` matches what Sonarr/Radarr see, so completed imports work without remote-path mapping. (Don't work around this by mounting `/downloads` instead — it breaks that path consistency.)
 - **VPN P2P location.** `SERVER_COUNTRIES` in `compose.yml` must be a location your VPN provider permits P2P on, or torrents announce fine but never connect to peers.
 - **Sabnzbd behind Traefik (5.2+), including Tailscale.** Sabnzbd 5.2 rejects requests carrying an `X-Forwarded-For` header by default, so `https://sabnzbd.home.kurup.net` returns `403 External internet access denied` through Traefik even though direct `:8080` returns 200. Set `verify_xff_header = 1` and `xff_trusted_hosts = 172.18.0.0/16` in `sabnzbd.ini` (or Settings → General) so Traefik's docker bridge is trusted to supply the client IP. Also, Tailscale clients (`100.64.0.0/10`) are not in Sabnzbd's built-in `LAN_RANGES`: to allow Tailscale and LAN clients to reach the web UI, set `local_ranges = 192.168.0.0/16, 172.16.0.0/12, 10.0.0.0/8, 100.64.0.0/10` (setting `local_ranges` replaces the default LAN list, so keep the private ranges in it). Login and API-key auth are unaffected by all of these. If editing `sabnzbd.ini` by hand, run `docker stop sabnzbd` first, edit, then `docker start sabnzbd` — otherwise shutdown overwrites the file.
+- **Readeck (WS16).** The first visit to `https://readeck.home.kurup.net` shows the onboarding page to create the admin account. Everything is in `${CONFIG_ROOT}/readeck`; no separate database.
+- **Seerr (WS9, formerly Jellyseerr).** The first visit to `https://requests.home.kurup.net/setup` requires signing in with a **Jellyfin admin** account (Jellyfin URL `http://192.168.1.20:8096`); it then creates its own Jellyfin API key. Connect Radarr (`http://192.168.1.20:7878`) and Sonarr (`http://192.168.1.20:8989`) in Settings. Its database and logs are in `${CONFIG_ROOT}/seerr`; the directory must be writable by uid 1000 (`node` in the container).
+- **SparkyFitness (WS33).** Open `https://fitness.home.kurup.net` and create the first account; that account becomes admin and can add others. The API, server, uploads and Postgres data are in `${CONFIG_ROOT}/sparkyfitness`. The four app secrets are in the homelab `.env` on cartman (see `.env.example`); changing `BETTER_AUTH_SECRET` logs everyone out and locks out 2FA users, and changing `SPARKY_FITNESS_API_ENCRYPTION_KEY` makes stored provider credentials unreadable.
+- **Scrutiny email alerts (WS23).** The SMTP settings live in `${CONFIG_ROOT}/scrutiny/scrutiny.yaml` (mode 0600, on cartman only) and use the same Amazon SES sender as root's msmtp. The file is not in git because it contains the SES password. Scrutiny logs its notify URL at INFO, so `log.level` is set to `WARN` to keep the password out of the container log. Test with `curl -X POST http://localhost:8085/api/health/notify`.
 
 ### Seeding & automatic cleanup
 

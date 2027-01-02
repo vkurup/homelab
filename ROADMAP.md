@@ -34,8 +34,10 @@ Run Claude Code where it can't affect the host beyond intended limits.
 
 Replace Readarr for ebook downloads (currently uploaded by hand in Calibre-Web).
 
-- [ ] Evaluate [Shelfmark](https://github.com/calibrain/shelfmark) and
-      [LazyLibrarian](https://gitlab.com/LazyLibrarian/LazyLibrarian)
+- [x] Evaluate [Shelfmark](https://github.com/calibrain/shelfmark) and
+      [LazyLibrarian](https://gitlab.com/LazyLibrarian/LazyLibrarian): recommendation is
+      Shelfmark (Lite image), see [docs/ws7-book-acquisition.md](docs/ws7-book-acquisition.md)
+- [ ] Pick the winner (recommendation: Shelfmark)
 - [ ] Add the winner to compose.yml, wired to SABnzbd and the Calibre library
 - [ ] Verify new books appear in Calibre-Web
 - [ ] Metadata on upload (Google Books needs an API key; Goodreads' API is gone)
@@ -46,8 +48,10 @@ Replace Readarr for ebook downloads (currently uploaded by hand in Calibre-Web).
 
 Let the family request movies and shows without Radarr/Sonarr access.
 
-- [ ] Add `jellyseerr` to compose.yml; connect Jellyfin (auth), Radarr, Sonarr
-- [ ] Traefik route and Homepage tile
+- [x] Deploy Seerr (the project renamed from Jellyseerr) v3.5.2 in compose.yml; Traefik route
+      `requests.home.kurup.net` and Homepage tile
+- [ ] First sign-in with a Jellyfin admin account (the Jellyfin admin password is not in the
+      vault), then connect Radarr and Sonarr
 - [ ] Invite the family; test a request end to end
 
 ---
@@ -135,9 +139,9 @@ Constraints: as local as possible, and everything still works physically if HA i
 
 Save articles from phones, archived in full on cartman. Single binary on SQLite.
 
-- [ ] Add `readeck` to compose.yml, data in `${CONFIG_ROOT}/readeck`
-- [ ] Traefik route and Homepage tile
-- [ ] Saving from phones over the tailnet; accounts for whoever wants one
+- [x] Add `readeck` v0.23.6 to compose.yml, data in `${CONFIG_ROOT}/readeck`
+- [x] Traefik route `readeck.home.kurup.net` and Homepage tile
+- [ ] Create account(s) and save from phones over the tailnet
 
 ---
 
@@ -257,10 +261,10 @@ Folders: Vinod's Dropbox (`~/Sync/Vinod`) and one camera folder per family membe
 `~/dev/ninety-nine` mails a daily buy/sell signal from SPY's 99-day highs. It's Python 2 with
 Alpha Vantage, and its cron job is disabled.
 
-- [ ] Pick a free daily SPY price source (Stooq, Tiingo, yfinance)
-- [ ] Port to Python 3 with uv; drop the pickle (or refetch ~200 days each run)
-- [ ] Decide where it runs (cartman cron or a container here), then re-enable it
-- [ ] Drop `alpha_vantage_api_key` from the vault and `~/.cron-secrets.env`
+- [x] Pick a free daily SPY price source: Yahoo Finance chart API (no key; Stooq now needs JS)
+- [x] Port to Python 3 with uv; drop the pickle and recompute from 2016-07-01 each run
+- [x] Re-enable the cartman cron (04:45) that mails the signal
+- [x] Drop `alpha_vantage_api_key` from the vault and `~/.cron-secrets.env`
 
 ---
 
@@ -314,7 +318,9 @@ Most scheduled jobs fail silently: HA backups failed from June to Nov 2026, mpur
 - [x] brookfield stays on the staleness check, with a grace period that survives a vacation.
       Done as: stale = online on the tailnet 24h+ after its last backup, plus a 14-day
       backstop (homebook `files/duplicacy-staleness-check`)
-- [ ] Scrutiny alerts by email (SMART changes on the pool and USB disks)
+- [x] Scrutiny alerts by email (SMART changes on the pool and USB disks). Done 2027-01-01:
+      `${CONFIG_ROOT}/scrutiny/scrutiny.yaml` uses Amazon SES via Shoutrrr, tested with
+      `/api/health/notify`; `log.level: WARN` keeps the URL and its password out of logs
 - [x] Monthly `ansible-playbook --check` on cartman (no `--diff`), reporting to healthchecks,
       so playbook drift shows up within a month; brookfield gets a manual run after upgrades.
       Done as homebook `bin/drift-check`, run by hand from brookfield: a timer can't reach
@@ -344,15 +350,13 @@ The daily duplicacy jobs went quiet in WS25 (`cron-quiet`; output only on failur
 reports were also how storage size got checked now and then. Today that means reading
 `/var/log/duplicacy-check.log` on cartman, which holds only the latest run and no history.
 
-- [ ] Decide what to track: per-client snapshot size and unique chunk bytes (from
+- [x] Decide what to track: per-client snapshot size and unique chunk bytes (from
       `duplicacy check -stats`), the storage's total size and free space on wdmybook4tb, and
-      B2 bucket size (cost)
-- [ ] Record it daily. Simplest: append one line per run to a CSV. Or push it to Netdata
-      (already running, local only) or Uptime Kuma
-- [ ] Look at it: a small page or chart, or a monthly summary mail (root's mail now reaches
-      the inbox)
-- [ ] Optional: alert on a jump (a sudden large backup, as in the May 2026 1.6TB incident) or
-      on free space dropping below a threshold
+      B2 bucket size (from the weekly B2 check log)
+- [x] Record it daily: `backup-storage-trends` (root cron 06:45) writes `trends.csv` and
+      `clients.csv` under `/mnt/storage/config/backup-storage` (in config snapshots + B2)
+- [x] Look at it: `backup-storage-summary` mails a monthly summary on the 1st (07:05)
+- [x] Optional: alert on a jump (>25% and >50 GiB day over day) or free space below 10%
 
 ---
 
@@ -486,22 +490,20 @@ The dead-man switch (WS23) alerted at 07:20, but cartman stayed down until a har
 would have rebooted it within minutes. No ARP reply means the kernel itself hung, not just
 systemd: the cause is unknown (a one-off driver or firmware hang, or hardware).
 
-- [ ] Find which watchdog the board has (`wdctl`, `ls /dev/watchdog*`, the
-      `sp5100_tco`/`iTCO_wdt` modules) and check that it is enabled in the BIOS
-- [ ] Have systemd feed it: `RuntimeWatchdogSec=` (e.g. 1min) and `RebootWatchdogSec=` in
-      `/etc/systemd/system.conf.d/`, managed by homebook. A hung kernel or PID 1 stops
-      feeding it, so the board reboots itself
-- [ ] Turn lockups into recorded panics: sysctl `kernel.softlockup_panic=1`,
-      `kernel.hardlockup_panic=1`, `kernel.panic=10`, managed by homebook. 12/25 left no
-      pstore record (backend `efi_pstore` is on, `/var/lib/systemd/pstore` empty): the kernel
-      froze without panicking, and by default only a panic is saved. With these, a lockup
-      the kernel can detect is saved to pstore and reboots; the watchdog covers the rest
-- [ ] Test it on purpose (`echo c > /proc/sysrq-trigger` crashes the kernel) and confirm
-      cartman comes back, the containers restart by themselves, and a record lands in
-      `/var/lib/systemd/pstore`
+- [x] Find which watchdog the board has: Intel PCH `iTCO_wdt` (TCO version 6, TCOBASE 0x0400);
+      loaded at boot via `/etc/modules-load.d/iTCO_wdt.conf` with homebook tag `watchdog`
+- [ ] Check that it is enabled in the BIOS (not verified remotely; the module found it)
+- [x] Have systemd feed it: `/etc/systemd/system.conf.d/99-watchdog.conf` sets
+      `RuntimeWatchdogSec=1min` and `RebootWatchdogSec=1min`; reloaded and verified
+      `state=active`, `timeout=60`
+- [x] Turn lockups into recorded panics: `/etc/sysctl.d/99-watchdog.conf` sets
+      `kernel.softlockup_panic=1`, `kernel.hardlockup_panic=1`, `kernel.panic=10`
+- [ ] Test it on purpose (`echo c > /proc/sysrq-trigger` crashes the kernel; reboots cartman)
+      and confirm cartman comes back, the containers restart by themselves, and a record
+      lands in `/var/lib/systemd/pstore`
 - [ ] If it freezes again, suspect hardware first: memtest86+ overnight, then the power supply
       and temperatures
-- [ ] Note in homebook `docs/runbooks/dead-mans-switch.md`: a reboot from the watchdog
+- [x] Note in homebook `docs/runbooks/dead-mans-switch.md`: a reboot from the watchdog
       shows up as a short gap in the pings, and `journalctl --list-boots` shows it afterwards
 
 ---
@@ -519,17 +521,19 @@ and `sparkyfitness-frontend` (nginx, port 3004). State under
 `${CONFIG_ROOT}/sparkyfitness`, so the `config` dataset snapshots and duplicacy cover it.
 
 - [ ] Decide who uses it (Vinod only or family) and whether to enable the AI features
-- [ ] compose.yml: three services pinned to a release tag, state under
-      `${CONFIG_ROOT}/sparkyfitness`; generate `SPARKY_FITNESS_DB_PASSWORD`,
-      `SPARKY_FITNESS_API_ENCRYPTION_KEY` and `BETTER_AUTH_SECRET` in `.env`; set `TZ`
-      and `SPARKY_FITNESS_FRONTEND_URL=https://fitness.home.kurup.net`
-- [ ] Traefik route `fitness.home.kurup.net` and Homepage tile; add an Uptime Kuma check
-- [ ] Bring it up: create the first (admin) account, verify the frontend proxy
-      (`/api`, `/uploads`) and that the DB and uploads are in duplicacy
+- [x] compose.yml: three services pinned to v1.14.1 (Postgres, server, nginx frontend), state
+      under `${CONFIG_ROOT}/sparkyfitness`; generated `SPARKY_FITNESS_DB_PASSWORD`,
+      `SPARKY_FITNESS_APP_DB_PASSWORD`, `SPARKY_FITNESS_API_ENCRYPTION_KEY` and
+      `BETTER_AUTH_SECRET` in the cartman `.env`; set `TZ` and the frontend URL
+      `https://fitness.home.kurup.net`; `SPARKY_FITNESS_TRUSTED_PROXY_HOPS=2` for Traefik
+- [x] Traefik route `fitness.home.kurup.net` and Homepage tile
+- [ ] Add an Uptime Kuma check (not added; Uptime Kuma has no simple REST API here)
+- [ ] Create the first (admin) account in the web UI (first signup becomes admin)
+- [x] Bring it up and verify the frontend returns 200 and `/api/health` returns 200; DB,
+      uploads and backups are under `${CONFIG_ROOT}/sparkyfitness`
 - [ ] Install the mobile app on the phones (iOS App Store, Android APK) and connect over
       the tailnet; turn on Apple Health / Health Connect sync and any wearable
-- [ ] Import existing nutrition data, check the first week's entries; add to README and a
-      short family how-to
+- [ ] Import existing nutrition data, check the first week's entries; a short family how-to
 
 ---
 
